@@ -1,0 +1,27 @@
+# ESP32 Firmware Optimization - Python Dependencies
+# BE AI IOT 2025-2026
+# OLLAMA VERSION (FREE & LOCAL)
+
+# Core dependencies
+numpy>=1.24.0
+matplotlib>=3.7.0
+
+# For Ollama API calls (replaces anthropic)
+requests>=2.31.0
+
+# Optional but recommended
+jupyter>=1.0.0
+pandas>=2.0.0
+seaborn>=0.12.0
+
+# For advanced RL (if you want to expand later)
+# gymnasium>=0.28.0
+# stable-baselines3>=2.0.0
+
+# Development tools (optional)
+# pytest>=7.0.0
+# black>=23.0.0
+# pylint>=2.17.0
+
+# NOTE: To use Claude API instead of Ollama, replace requests with:
+# anthropic>=0.18.0

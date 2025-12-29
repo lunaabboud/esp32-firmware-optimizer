@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 Firmware Optimizer - Real-time Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #0f172a 100%);
+            color: #e2e8f0;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            background: linear-gradient(to right, #3b82f6, #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .controls {
+            background: rgba(30, 41, 59, 0.8);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-start {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-start:hover {
+            background: #059669;
+            transform: translateY(-2px);
+        }
+
+        .btn-pause {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-pause:hover {
+            background: #dc2626;
+        }
+
+        .btn-reset {
+            background: #64748b;
+            color: white;
+        }
+
+        .btn-reset:hover {
+            background: #475569;
+        }
+
+        .stats {
+            display: flex;
+            gap: 30px;
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            color: #94a3b8;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #3b82f6;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(30, 41, 59, 0.8);
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .card h3 {
+            color: #3b82f6;
+            margin-bottom: 20px;
+            font-size: 1.3em;
+        }
+
+        .config-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(100, 116, 139, 0.3);
+        }
+
+        .config-item:last-child {
+            border-bottom: none;
+        }
+
+        .config-label {
+            color: #94a3b8;
+        }
+
+        .config-value {
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .metric-highlight {
+            background: rgba(59, 130, 246, 0.1);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-family: monospace;
+        }
+
+        .chart-container {
+            background: rgba(30, 41, 59, 0.8);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .chart-title {
+            color: #3b82f6;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+
+        canvas {
+            max-height: 300px;
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        .status-training {
+            background: #10b981;
+            color: white;
+        }
+
+        .status-paused {
+            background: #ef4444;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>⚡ ESP32 Firmware Optimizer</h1>
+            <p style="color: #94a3b8; font-size: 1.2em;">Reinforcement Learning + Generative AI Dashboard</p>
+        </div>
+
+        <div class="controls">
+            <div class="button-group">
+                <button id="startBtn" class="btn-start" onclick="toggleTraining()">▶ Start Training</button>
+                <button id="resetBtn" class="btn-reset" onclick="reset()">↻ Reset</button>
+            </div>
+            <div class="stats">
+                <div class="stat">
+                    <div class="stat-label">Episode</div>
+                    <div class="stat-value" id="episode">0</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">Avg Reward</div>
+                    <div class="stat-value" id="avgReward" style="color: #10b981;">0.000</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">Epsilon</div>
+                    <div class="stat-value" id="epsilon" style="color: #f59e0b;">1.000</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <h3>🏆 Best Configuration <span id="statusBest" class="status-badge">Searching...</span></h3>
+                <div id="bestConfig">
+                    <div class="config-item">
+                        <span class="config-label">Training in progress...</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>🔬 Current Testing</h3>
+                <div id="currentConfig">
+                    <div class="config-item">
+                        <span class="config-label">Click Start to begin</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>📊 Quick Stats</h3>
+                <div id="quickStats">
+                    <div class="config-item">
+                        <span class="config-label">Configurations Tested</span>
+                        <span class="config-value" id="configsTested">0</span>
+                    </div>
+                    <div class="config-item">
+                        <span class="config-label">Best Reward</span>
+                        <span class="config-value metric-highlight" id="bestReward">0.000</span>
+                    </div>
+                    <div class="config-item">
+                        <span class="config-label">Exploration Rate</span>
+                        <span class="config-value" id="exploreRate">100%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-title">📈 Reward Convergence</div>
+            <canvas id="rewardChart"></canvas>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <div class="chart-container">
+                <div class="chart-title">⚡ Power Consumption</div>
+                <canvas id="powerChart"></canvas>
+            </div>
+
+            <div class="chart-container">
+                <div class="chart-title">⏱️ Latency Trend</div>
+                <canvas id="latencyChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Training state
+        let isTraining = false;
+        let episode = 0;
+        let qTable = new Array(81).fill(0);
+        let epsilon = 1.0;
+        let bestConfig = null;
+        let trainingData = [];
+        let trainingInterval = null;
+
+        // Action space
+        const cpuFreqs = [80, 160, 240];
+        const wifiModes = ['none', 'min_modem', 'max_modem'];
+        const txPowers = [8, 13, 20];
+        const sensorIntervals = [100, 500, 1000];
+
+        // Charts
+        let rewardChart, powerChart, latencyChart;
+
+        // Initialize charts
+        function initCharts() {
+            const chartConfig = {
+                type: 'line',
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: '#94a3b8' } }
+                    },
+                    scales: {
+                        x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148, 163, 184, 0.1)' } },
+                        y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148, 163, 184, 0.1)' } }
+                    }
+                }
+            };
+
+            rewardChart = new Chart(document.getElementById('rewardChart'), {
+                ...chartConfig,
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Reward',
+                        data: [],
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        tension: 0.4
+                    }]
+                }
+            });
+
+            powerChart = new Chart(document.getElementById('powerChart'), {
+                ...chartConfig,
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Power (mA)',
+                        data: [],
+                        borderColor: '#ef4444',
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        tension: 0.4
+                    }]
+                }
+            });
+
+            latencyChart = new Chart(document.getElementById('latencyChart'), {
+                ...chartConfig,
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Latency (ms)',
+                        data: [],
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        tension: 0.4
+                    }]
+                }
+            });
+        }
+
+        function simulateConfig(config) {
+            let basePower = 0;
+            let baseLatency = 0;
+
+            basePower += config.cpu_freq === 80 ? 35 : config.cpu_freq === 160 ? 75 : 120;
+            
+            if (config.wifi_power_save === 'none') {
+                basePower += 180;
+                baseLatency += 8;
+            } else if (config.wifi_power_save === 'min_modem') {
+                basePower += 50;
+                baseLatency += 35;
+            } else {
+                basePower += 25;
+                baseLatency += 200;
+            }
+
+            basePower += config.tx_power === 8 ? 15 : config.tx_power === 13 ? 45 : 90;
+            const sensorOverhead = config.sensor_read_interval === 100 ? 8 : 
+                                  config.sensor_read_interval === 500 ? 3 : 1;
+            basePower += sensorOverhead;
+
+            const power = Math.max(20, Math.round(basePower + (Math.random() - 0.5) * 10));
+            const latency = Math.max(3, Math.round(baseLatency + (Math.random() - 0.5) * 5));
+
+            return { power, latency };
+        }
+
+        function getConfigFromIndex(idx) {
+            const cpuIdx = Math.floor(idx / 27);
+            const wifiIdx = Math.floor((idx % 27) / 9);
+            const txIdx = Math.floor((idx % 9) / 3);
+            const sensorIdx = idx % 3;
+            
+            return {
+                cpu_freq: cpuFreqs[cpuIdx],
+                wifi_power_save: wifiModes[wifiIdx],
+                tx_power: txPowers[txIdx],
+                sensor_read_interval: sensorIntervals[sensorIdx]
+            };
+        }
+
+        function selectAction() {
+            if (Math.random() < epsilon) {
+                return Math.floor(Math.random() * 81);
+            }
+            return qTable.indexOf(Math.max(...qTable));
+        }
+
+        function trainStep() {
+            const actionIdx = selectAction();
+            const config = getConfigFromIndex(actionIdx);
+            const { power, latency } = simulateConfig(config);
+            
+            const reward = 1000 / (power * latency + 1);
+            
+            const alpha = 0.1;
+            qTable[actionIdx] = qTable[actionIdx] + alpha * (reward - qTable[actionIdx]);
+            
+            epsilon = Math.max(0.01, epsilon * 0.995);
+            
+            episode++;
+            
+            trainingData.push({ episode, reward, power, latency });
+            if (trainingData.length > 100) trainingData.shift();
+            
+            if (!bestConfig || reward > bestConfig.reward) {
+                bestConfig = { ...config, power, latency, reward };
+                updateBestConfig();
+            }
+            
+            updateCurrentConfig(config, power, latency, reward);
+            updateStats();
+            updateCharts();
+        }
+
+        function updateBestConfig() {
+            const html = `
+                <div class="config-item">
+                    <span class="config-label">CPU Frequency</span>
+                    <span class="config-value">${bestConfig.cpu_freq} MHz</span>
+                </div>
+                <div class="config-item">
+                    <span class="config-label">WiFi Mode</span>
+                    <span class="config-value">${bestConfig.wifi_power_save}</span>
+                </div>
+                <div class="config-item">
+                    <span class="config-label">TX Power</span>
+                    <span class="config-value">${bestConfig.tx_power} dBm</span>
+                </div>
+                <div class="config-item">
+                    <span class="config-label">Sensor Interval</span>
+                    <span class="config-value">${bestConfig.sensor_read_interval} ms</span>
+                </div>
+                <div class="config-item" style="margin-top: 10px; padding-top: 10px; border-top: 2px solid rgba(59, 130, 246, 0.3);">
+                    <span class="config-label">Power</span>
+                    <span class="config-value metric-highlight" style="color: #10b981;">${bestConfig.power} mA</span>
+                </div>
+                <div class="config-item">
+                    <span class="config-label">Latency</span>
+                    <span class="config-value metric-highlight" style="color: #3b82f6;">${bestConfig.latency} ms</span>
+                </div>
+                <div class="config-item">
+                    <span class="config-label">Reward</span>
+                    <span class="config-value metric-highlight" style="color: #f59e0b;">${bestConfig.reward.toFixed(4)}</span>
+                </div>
+            `;
+            document.getElementById('bestConfig').innerHTML = html;
+            document.getElementById('statusBest').textContent = '✓ Found';
+            document.getElementById('statusBest').className = 'status-badge status-training';
+        }
+
+        function updateCurrentConfig(config, power, latency, reward) {
+            const html = `
+                <div class="config-item">
+                    <span class="config-label">CPU: ${config.cpu_freq} MHz | WiFi: ${config.wifi_power_save}</span>
+                </div>
+                <div class="config-item">
+                    <span class="config-label">TX: ${config.tx_power} dBm | Sensor: ${config.sensor_read_interval} ms</span>
+                </div>
+                <div class="config-item" style="margin-top: 10px;">
+                    <span class="config-label">Power</span>
+                    <span class="config-value">${power} mA</span>
+                </div>
+                <div class="config-item">
+                    <span class="config-label">Latency</span>
+                    <span class="config-value">${latency} ms</span>
+                </div>
+            `;
+            document.getElementById('currentConfig').innerHTML = html;
+        }
+
+        function updateStats() {
+            document.getElementById('episode').textContent = episode;
+            
+            const recentRewards = trainingData.slice(-50).map(d => d.reward);
+            const avgReward = recentRewards.reduce((a, b) => a + b, 0) / recentRewards.length || 0;
+            document.getElementById('avgReward').textContent = avgReward.toFixed(3);
+            
+            document.getElementById('epsilon').textContent = epsilon.toFixed(3);
+            document.getElementById('configsTested').textContent = episode;
+            document.getElementById('bestReward').textContent = bestConfig ? bestConfig.reward.toFixed(4) : '0.000';
+            document.getElementById('exploreRate').textContent = (epsilon * 100).toFixed(1) + '%';
+        }
+
+        function updateCharts() {
+            const maxPoints = 100;
+            const data = trainingData.slice(-maxPoints);
+            
+            rewardChart.data.labels = data.map(d => d.episode);
+            rewardChart.data.datasets[0].data = data.map(d => d.reward);
+            rewardChart.update('none');
+            
+            powerChart.data.labels = data.map(d => d.episode);
+            powerChart.data.datasets[0].data = data.map(d => d.power);
+            powerChart.update('none');
+            
+            latencyChart.data.labels = data.map(d => d.episode);
+            latencyChart.data.datasets[0].data = data.map(d => d.latency);
+            latencyChart.update('none');
+        }
+
+        function toggleTraining() {
+            isTraining = !isTraining;
+            const btn = document.getElementById('startBtn');
+            
+            if (isTraining) {
+                btn.textContent = '⏸ Pause Training';
+                btn.className = 'btn-pause';
+                trainingInterval = setInterval(trainStep, 100);
+            } else {
+                btn.textContent = '▶ Resume Training';
+                btn.className = 'btn-start';
+                clearInterval(trainingInterval);
+            }
+        }
+
+        function reset() {
+            isTraining = false;
+            clearInterval(trainingInterval);
+            
+            episode = 0;
+            qTable = new Array(81).fill(0);
+            epsilon = 1.0;
+            bestConfig = null;
+            trainingData = [];
+            
+            document.getElementById('startBtn').textContent = '▶ Start Training';
+            document.getElementById('startBtn').className = 'btn-start';
+            document.getElementById('bestConfig').innerHTML = '<div class="config-item"><span class="config-label">Click Start to begin training...</span></div>';
+            document.getElementById('currentConfig').innerHTML = '<div class="config-item"><span class="config-label">Waiting for training...</span></div>';
+            document.getElementById('statusBest').textContent = 'Searching...';
+            document.getElementById('statusBest').className = 'status-badge status-paused';
+            
+            updateStats();
+            
+            rewardChart.data.labels = [];
+            rewardChart.data.datasets[0].data = [];
+            rewardChart.update();
+            
+            powerChart.data.labels = [];
+            powerChart.data.datasets[0].data = [];
+            powerChart.update();
+            
+            latencyChart.data.labels = [];
+            latencyChart.data.datasets[0].data = [];
+            latencyChart.update();
+        }
+
+        // Initialize on load
+        window.onload = () => {
+            initCharts();
+        };
+    </script>
+</body>
+</html>
