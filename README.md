@@ -10,7 +10,7 @@ Optimizes ESP32 firmware parameters using Q-Learning agent with Ollama LLM simul
 
 ## 📊 Live Demo
 
-[View Interactive Dashboard](https://lunaabboud.github.io/esp32-optimizer/dashboard.html)
+[View Interactive Dashboard](https://lunaabboud.github.io/esp32-optimizer/Dashboard.html)
 
 ## 🚀 Quick Start
 ```bash
